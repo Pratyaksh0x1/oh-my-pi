@@ -18,10 +18,9 @@ const DETAIL_ROWS = 8;
 
 interface ApprovalTerm {
 	readonly title: string;
+	readonly strictKeys: boolean;
 	readonly drafting: boolean;
 	readonly draftHost: boolean;
-	/** Only a click, the approve keys and cancel answer; Enter never sends the draft. */
-	readonly strict: boolean;
 	readonly expandable: boolean;
 	readonly expanded: boolean;
 	readonly offset: number;
@@ -61,7 +60,7 @@ defineRolePainter("col", "omp.editor.ask.approval", (node, cx): Block => {
 		const props = propsOf<TspItemProps & { tone?: string }>(choice);
 		let label = plainText(props.label);
 		const id = choice.key();
-		if (id === "deny" && term.drafting && !term.strict) label = "Deny and send message";
+		if (id === "deny" && term.drafting) label = "Deny and send message";
 		if (id === selected)
 			content.push(
 				theme.style(
@@ -73,11 +72,12 @@ defineRolePainter("col", "omp.editor.ask.approval", (node, cx): Block => {
 	}
 	const approve = `${keyLabels(theme, appApproveKeys())} approve`;
 	const deny = `${bindingGlyph("tui.select.cancel", "escape", theme)} deny`;
-	// Strict: Enter and the arrows answer nothing, so only the approve and deny keys are hinted.
-	const hints = term.strict
-		? [approve, deny]
-		: term.drafting
-			? [`${bindingGlyph("tui.input.submit", "enter", theme)} deny and send`, approve, deny]
+	// Strict keys: Enter and the arrows never answer the prompt, so the hints
+	// must not advertise them as choosing or selecting.
+	const hints = term.drafting
+		? [`${bindingGlyph("tui.input.submit", "enter", theme)} deny and send`, approve, deny]
+		: term.strictKeys
+			? [approve, deny]
 			: [
 					`${selectNavGlyphs(theme)} choose`,
 					`${bindingGlyph("tui.select.confirm", "enter", theme)} select`,
@@ -91,7 +91,7 @@ defineRolePainter("col", "omp.editor.ask.approval", (node, cx): Block => {
 			hints.push(
 				`${bindingGlyph("tui.select.pageUp", "pageUp", theme)}/${bindingGlyph("tui.select.pageDown", "pageDown", theme)} scroll`,
 			);
-		if (term.draftHost && !term.strict) hints.push("type to deny and steer");
+		if (term.draftHost) hints.push("type to deny and steer");
 	}
 	const box = theme.symbols.box;
 	const rows = boxRows(
