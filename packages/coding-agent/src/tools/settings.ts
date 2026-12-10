@@ -487,10 +487,11 @@ export const cfgToolsApprovalMode = register({
 	},
 });
 
-// Which keys answer an approval prompt in the interactive TUI.
-//   "default" — Enter takes the highlighted choice, arrows move it; with a draft, Enter
-//               sends it (denying the pending calls).
-//   "strict"  — only a click, `app.approval.approve` and Esc answer; Enter does nothing.
+// Keys that answer the tool-approval prompt.
+//   "default" — Enter chooses the highlighted choice, the arrow keys move it.
+//   "strict"  — Enter and the arrow keys never answer the prompt; it answers
+//               only to a click, the approve keys, or Escape, so typing for
+//               the composer cannot approve or deny a call by accident.
 export const cfgToolsApprovalKeys = register({
 	id: "tools.approvalKeys",
 	type: "enum",
@@ -499,21 +500,20 @@ export const cfgToolsApprovalKeys = register({
 	ui: {
 		tab: "interaction",
 		group: "Approvals",
-		label: "Approval Keys",
+		label: "Approval Prompt Keys",
 		description:
-			"Keys that answer an approval prompt. 'Strict' ignores Enter and leaves the arrow keys to the editor, so a habitual Enter cannot approve, deny, or send a half-written draft; approve with a click or the approve key (Ctrl+Enter), deny with Esc.",
+			"Which keys answer the tool-approval prompt. 'Default' lets Enter choose the highlighted choice and the arrow keys move it. 'Strict' ignores Enter and the arrow keys entirely, so the prompt answers only to a click, the approve keys (Ctrl+Enter / Ctrl+Q), or Escape; typing keeps editing the composer draft.",
 		options: [
 			{
 				value: "default",
 				label: "Default",
-				description:
-					"Enter takes the highlighted choice; with a draft, Enter sends it and denies the pending calls.",
+				description: "Enter chooses the highlighted choice; the arrow keys move the selection.",
 			},
 			{
 				value: "strict",
 				label: "Strict",
 				description:
-					"Only a click, the approve key (Ctrl+Enter) and Esc answer; Enter does nothing and the arrows stay with the editor.",
+					"Enter and the arrow keys never answer the prompt; approve with a click or Ctrl+Enter / Ctrl+Q, deny with Escape.",
 			},
 		],
 	},
@@ -595,7 +595,7 @@ export const cfgTodoReminders = register({
 		tab: "tools",
 		group: "Todos",
 		label: "Todo Reminders",
-		description: "Remind the agent about open todos before stopping and mid-run; off also disables mid-run nudges",
+		description: "Remind the agent to complete todos before stopping",
 	},
 });
 
@@ -626,8 +626,7 @@ export const cfgTodoMidRunNudges = register({
 		tab: "tools",
 		group: "Todos",
 		label: "Mid-Run Todo Nudges",
-		description:
-			"Requires Todo Reminders. How often a long turn is reminded to update its todo list while it keeps changing things",
+		description: "How often a long turn is reminded to update its todo list while it keeps changing things",
 		options: [
 			{ value: "off", label: "Off", description: "Never nudge mid-run" },
 			{
@@ -940,15 +939,6 @@ export const cfgLaunchPersist = register({
 	id: "launch.persist",
 	type: "boolean",
 	default: false,
-});
-
-// Off: services this session starts or adopts are registered without an owner, so no
-// session receives their exit or notify events (status and logs stay in proc://). A
-// service started with an explicit `notify` regex keeps its owner so the regex can fire.
-export const cfgLaunchOwnerNotifications = register({
-	id: "launch.ownerNotifications",
-	type: "boolean",
-	default: true,
 });
 
 export const cfgSpeechgenEnabled = register({
@@ -1347,6 +1337,21 @@ export const cfgToolsMaxTimeout = register({
 	},
 });
 
+// Async jobs. RPC hosts start from the neutral background-job defaults (`protocolDefault`), as do the
+// bash/eval auto-background settings.
+export const cfgAsyncEnabled = register({
+	id: "async.enabled",
+	protocolDefault: ["rpc"],
+	type: "boolean",
+	default: true,
+	ui: {
+		tab: "tools",
+		group: "Execution",
+		label: "Async Execution",
+		description: "Enable async bash commands and background task execution",
+	},
+});
+
 export const cfgAsyncMaxJobs = register({
 	id: "async.maxJobs",
 	protocolDefault: ["rpc"],
@@ -1356,7 +1361,7 @@ export const cfgAsyncMaxJobs = register({
 
 // Print mode waits for the run's background jobs by default: each job's async-result wakes the
 // same session, as the TUI does, and `-p` exits once nothing can resume the run. Turning it off
-// makes `-p` single-shot again: it disposes after the last prompt
+// makes `-p` single-shot again: it disposes after the last prompt, cancelling running jobs
 // (issues #10363, #20971).
 export const cfgAsyncPrintWake = register({
 	id: "async.printWake",
@@ -1367,7 +1372,7 @@ export const cfgAsyncPrintWake = register({
 		group: "Execution",
 		label: "Wake Print Mode on Job Results",
 		description:
-			"In print mode (-p, --mode json), keep running after the last prompt for managed job results and wake the session to handle them. Shell children left running with & do not hold the final answer. Off: print mode exits after its prompts, and slow bash/eval calls stay in the foreground",
+			"In print mode (-p, --mode json), keep running after the last prompt while this run's background jobs are active, and start another turn in the same session with each job's result; exits once no job or result is pending. Off: print mode exits after its prompts and cancels running jobs, and slow bash/eval calls are not auto-backgrounded",
 	},
 });
 
@@ -1556,6 +1561,7 @@ export const cfgBuiltinToolGates = combine({
 	ask: cfgAskEnabled,
 	astEdit: cfgAstEditEnabled,
 	astGrep: cfgAstGrepEnabled,
+	async: cfgAsyncEnabled,
 	autolearn: cfgAutolearnEnabled,
 	bash: cfgBashEnabled,
 	checkpoint: cfgCheckpointEnabled,
